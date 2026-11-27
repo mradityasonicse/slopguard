@@ -1,0 +1,8 @@
+services:
+  slopguard-ui:
+    build: .
+    ports:
+      - "8765:8765"
+    volumes:
+      - .:/workspace:ro
+    command: ["ui", "--host", "0.0.0.0", "--port", "8765", "--path", "/workspace"]

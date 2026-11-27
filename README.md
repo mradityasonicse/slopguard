@@ -16,23 +16,47 @@ SlopGuard intercepts dependencies **before installation** using deterministic re
 
 ---
 
-## Quick Start
+## Quick Start (Run Anywhere in 10 Seconds)
 
+### Option 1: Zero-Clone Instant Run (`uvx`)
 ```bash
-# Install locally with uv or pip
-uv pip install -e .
+# Launch the interactive Security Console Web UI
+uvx --from git+https://github.com/mradityasonicse/slopguard.git slopguard ui --open
 
-# Verify a pasted install command before running it
-slopguard verify "pip install fastapi-jwt-guard reqeusts httpx"
+# Verify an install command before running it
+uvx --from git+https://github.com/mradityasonicse/slopguard.git slopguard verify "pip install fastapi-jwt-guard reqeusts httpx"
 
-# Scan an entire repository (manifests + Python/TS import ASTs)
+# Scan any local repository
+uvx --from git+https://github.com/mradityasonicse/slopguard.git slopguard check .
+```
+
+### Option 2: Install via `pip`
+```bash
+pip install git+https://github.com/mradityasonicse/slopguard.git
+
 slopguard check .
-
-# Inspect newly added dependencies in staged git diff
+slopguard verify "npm install express-ai-magic lodahs zod"
 slopguard diff --staged
+slopguard ui --open
+```
 
-# Launch the Swiss-Industrial Security Console Web UI
-slopguard ui
+### Option 3: Docker (`docker compose up`)
+```bash
+docker compose up --build
+# Console opens at http://127.0.0.1:8765
+```
+
+### Option 4: Connect to AI Coding Agents (MCP)
+Add to your Claude Desktop, Cursor, or Antigravity MCP config:
+```json
+{
+  "mcpServers": {
+    "slopguard": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/mradityasonicse/slopguard.git", "slopguard", "mcp"]
+    }
+  }
+}
 ```
 
 ---

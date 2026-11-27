@@ -6,10 +6,12 @@ import asyncio
 import json
 import subprocess
 import sys
+import webbrowser
 from pathlib import Path
 
 import typer
 import uvicorn
+from rich.console import Console
 
 from slopguard.mcp_server import serve_stdio
 from slopguard.models import Ecosystem
@@ -131,8 +133,13 @@ def ui(
     path: Path = typer.Option(Path("."), "--path", "-p", help="Default workspace path"),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
     port: int = typer.Option(8765, "--port", help="Bind port"),
+    open_browser: bool = typer.Option(False, "--open", help="Open Web UI automatically in browser"),
 ) -> None:
     """Launch the SlopGuard Swiss-Industrial Security Console web UI."""
+    url = f"http://{host}:{port}"
+    Console().print(f"[bold cyan]SLOPGUARD[/bold cyan]  Security Console listening at [bold link={url}]{url}[/bold link]")
+    if open_browser:
+        webbrowser.open(url)
     fastapi_app = create_app(default_workspace=path.resolve())
     uvicorn.run(fastapi_app, host=host, port=port, log_level="warning")
 

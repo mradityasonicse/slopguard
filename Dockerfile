@@ -5,6 +5,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install --no-cache-dir .
 
+EXPOSE 8765
 WORKDIR /workspace
 ENTRYPOINT ["slopguard"]
-CMD ["check", "."]
+CMD ["ui", "--host", "0.0.0.0", "--port", "8765"]
