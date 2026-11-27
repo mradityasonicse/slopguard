@@ -1,0 +1,7 @@
+- id: slopguard-diff
+  name: SlopGuard Pre-Commit Supply-Chain Gate
+  description: Verify newly added Python/Node dependencies against slopsquatting and install-hook risks before committing.
+  entry: slopguard diff --staged
+  language: python
+  pass_filenames: false
+  always_run: true

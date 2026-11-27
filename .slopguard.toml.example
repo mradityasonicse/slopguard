@@ -1,0 +1,23 @@
+# SlopGuard Policy Configuration
+# Copy to .slopguard.toml in your repository root.
+
+[policy]
+# Minimum severity that triggers non-zero exit code: "critical" | "high" | "medium"
+fail_on = "high"
+
+# Minimum age (in days) before a newly registered package triggers an age penalty
+min_age_days = 30
+
+# Minimum weekly npm downloads below which low-adoption warning triggers
+min_npm_weekly_downloads = 200
+
+# Local SQLite cache TTL in seconds (default: 6 hours)
+cache_ttl_seconds = 21600
+
+# Download and AST-inspect PyPI sdist tarballs when wheel is absent or package is <90d old
+inspect_sdist = true
+
+[allowlist]
+# Explicitly trusted internal/private packages to skip blocking
+pypi = []
+npm = []

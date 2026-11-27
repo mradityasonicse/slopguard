@@ -1,0 +1,29 @@
+name: "SlopGuard Supply-Chain Gate"
+description: "Scan Python and Node/TS dependencies for slopsquatting, typosquatting, and malicious install hooks."
+author: "Aditya Soni"
+inputs:
+  path:
+    description: "Workspace path to scan"
+    required: false
+    default: "."
+  fail-on:
+    description: "Minimum severity to fail build (critical, high, medium, low)"
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Optional SARIF output file path"
+    required: false
+    default: "slopguard.sarif"
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install SlopGuard
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: Run SlopGuard scan
+      shell: bash
+      run: slopguard check "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}" --sarif "${{ inputs.sarif-file }}" --verbose

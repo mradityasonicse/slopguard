@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "slopguard"
+version = "0.1.0"
+description = "Pre-install supply-chain defense against slopsquatting and AI-hallucinated packages across PyPI, npm, and coding agents."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "Aditya Soni", email = "mradityasoni.cse@gmail.com" },
+]
+keywords = ["security", "appsec", "supply-chain", "slopsquatting", "pypi", "npm", "mcp"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+]
+dependencies = [
+  "httpx>=0.27.0",
+  "typer>=0.12.0",
+  "rich>=13.7.0",
+  "fastapi>=0.115.0",
+  "uvicorn>=0.30.0",
+  "packaging>=24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "pytest-asyncio>=0.24.0",
+  "respx>=0.21.1",
+  "ruff>=0.6.0",
+]
+
+[project.scripts]
+slopguard = "slopguard.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slopguard"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/slopguard/static" = "slopguard/static"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["B008", "E501"]
