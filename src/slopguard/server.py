@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,13 @@ from pydantic import BaseModel, Field
 from slopguard import __version__
 from slopguard.analyzers.install_hooks import inspect_npm_scripts, inspect_setup_py
 from slopguard.models import Ecosystem
-from slopguard.scanner import parse_command_or_packages, scan_workspace, verify_package_refs
+from slopguard.scanner import (
+    parse_command_or_packages,
+    scan_github_repo,
+    scan_manifest_content,
+    scan_workspace,
+    verify_package_refs,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -29,14 +36,30 @@ class ScanRequest(BaseModel):
     fail_on: str | None = None
 
 
+class GitHubScanRequest(BaseModel):
+    repo: str = Field(..., min_length=3, max_length=300)
+    fail_on: str | None = None
+
+
+class ManifestScanRequest(BaseModel):
+    kind: str = Field(default="auto", pattern="^(auto|requirements_txt|pyproject_toml|uv_lock|package_json)$")
+    content: str = Field(..., min_length=1, max_length=100000)
+    fail_on: str | None = None
+
+
 class HookInspectRequest(BaseModel):
     kind: str = Field(..., pattern="^(setup_py|npm_scripts)$")
     content: str = Field(..., min_length=1, max_length=50000)
 
 
-def create_app(default_workspace: Path | None = None) -> FastAPI:
+def create_app(default_workspace: Path | None = None, public_mode: bool | None = None) -> FastAPI:
     app = FastAPI(title="SlopGuard Security Console", version=__version__)
     ws_default = (default_workspace or Path.cwd()).resolve()
+    is_public = (
+        public_mode
+        if public_mode is not None
+        else os.getenv("SLOPGUARD_PUBLIC_MODE", "").strip().lower() in {"1", "true", "yes"}
+    )
 
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
@@ -44,6 +67,7 @@ def create_app(default_workspace: Path | None = None) -> FastAPI:
             "status": "ok",
             "version": __version__,
             "default_workspace": str(ws_default),
+            "public_mode": is_public,
         }
 
     @app.post("/api/verify")
@@ -57,6 +81,11 @@ def create_app(default_workspace: Path | None = None) -> FastAPI:
 
     @app.post("/api/scan")
     async def api_scan(req: ScanRequest) -> dict[str, Any]:
+        if is_public:
+            raise HTTPException(
+                status_code=403,
+                detail="Local filesystem scanning is disabled in public hosted mode. Use GitHub Repo or Manifest Paste.",
+            )
         target = Path(req.path).expanduser()
         if not target.is_absolute():
             target = (ws_default / target).resolve()
@@ -67,6 +96,21 @@ def create_app(default_workspace: Path | None = None) -> FastAPI:
             include_ast_imports=req.include_ast_imports,
             fail_on_override=req.fail_on,
         )
+        return summary.to_dict()
+
+    @app.post("/api/scan-github")
+    async def api_scan_github(req: GitHubScanRequest) -> dict[str, Any]:
+        try:
+            summary = await scan_github_repo(req.repo, fail_on_override=req.fail_on)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return summary.to_dict()
+
+    @app.post("/api/scan-manifest")
+    async def api_scan_manifest(req: ManifestScanRequest) -> dict[str, Any]:
+        summary = await scan_manifest_content(req.kind, req.content, fail_on_override=req.fail_on)
+        if summary.total_packages == 0:
+            raise HTTPException(status_code=400, detail="No dependencies found in manifest content")
         return summary.to_dict()
 
     @app.post("/api/inspect-hook")

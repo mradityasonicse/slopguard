@@ -18,16 +18,25 @@ SlopGuard intercepts dependencies **before installation** using deterministic re
 
 ## Quick Start (Run Anywhere in 10 Seconds)
 
+### Option 0: Zero-Install Live Web Console (Browser)
+Open **[https://slopguard-fawn.vercel.app](https://slopguard-fawn.vercel.app)** to:
+- Verify `pip` / `uv` / `npm` install commands live against PyPI & npm
+- Scan any public GitHub repository URL (`https://github.com/owner/repo`) or pasted `requirements.txt` / `pyproject.toml` / `package.json`
+- Inspect `setup.py` ASTs & `package.json` install scripts safely in memory
+
 ### Option 1: Zero-Clone Instant Run (`uvx`)
 ```bash
-# Launch the interactive Security Console Web UI
+# macOS / Linux (launch Security Console Web UI)
 uvx --from git+https://github.com/mradityasonicse/slopguard.git slopguard ui --open
 
+# Windows-safe (works even with Windows Application Control policies)
+uvx --from git+https://github.com/mradityasonicse/slopguard.git python -m slopguard ui --open
+
 # Verify an install command before running it
-uvx --from git+https://github.com/mradityasonicse/slopguard.git slopguard verify "pip install fastapi-jwt-guard reqeusts httpx"
+uvx --from git+https://github.com/mradityasonicse/slopguard.git python -m slopguard verify "pip install fastapi-jwt-guard reqeusts httpx"
 
 # Scan any local repository
-uvx --from git+https://github.com/mradityasonicse/slopguard.git slopguard check .
+uvx --from git+https://github.com/mradityasonicse/slopguard.git python -m slopguard check .
 ```
 
 ### Option 2: Install via `pip`

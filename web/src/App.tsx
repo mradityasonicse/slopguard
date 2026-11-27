@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import type { Ecosystem, HookFinding, PackageReport, ScanSummary } from "./types";
 
 type Mode = "verify" | "workspace" | "hooks";
+type RepoSubMode = "github" | "manifest" | "local";
 
 const SAMPLE_SETUP_PY = `from setuptools import setup
 import subprocess, os
@@ -17,11 +18,24 @@ const SAMPLE_NPM_SCRIPTS = `{
   }
 }`;
 
+const SAMPLE_MANIFEST = `# Simulated AI-generated requirements.txt
+fastapi>=0.115.0
+httpx>=0.27.0
+reqeusts>=2.31.0
+fastapi-jwt-guard==0.1.0`;
+
 export function App() {
   const [mode, setMode] = useState<Mode>("verify");
   const [defaultWs, setDefaultWs] = useState<string>(".");
+  const [publicMode, setPublicMode] = useState<boolean>(false);
+
   const [verifyEco, setVerifyEco] = useState<Ecosystem>("pypi");
   const [verifyQuery, setVerifyQuery] = useState<string>("pip install fastapi-jwt-guard reqeusts httpx");
+
+  const [repoSubMode, setRepoSubMode] = useState<RepoSubMode>("github");
+  const [githubRepo, setGithubRepo] = useState<string>("https://github.com/mradityasonicse/slopguard");
+  const [manifestKind, setManifestKind] = useState<string>("auto");
+  const [manifestText, setManifestText] = useState<string>(SAMPLE_MANIFEST);
   const [wsPath, setWsPath] = useState<string>(".");
   const [includeAst, setIncludeAst] = useState<boolean>(true);
 
@@ -29,6 +43,7 @@ export function App() {
   const [selected, setSelected] = useState<PackageReport | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
 
   // Hook Sandbox state
   const [hookKind, setHookKind] = useState<"setup_py" | "npm_scripts">("setup_py");
@@ -42,6 +57,10 @@ export function App() {
         if (d.default_workspace) {
           setDefaultWs(d.default_workspace);
           setWsPath(d.default_workspace);
+        }
+        if (typeof d.public_mode === "boolean") {
+          setPublicMode(d.public_mode);
+          setRepoSubMode(d.public_mode ? "github" : "local");
         }
       })
       .catch(() => {});
@@ -65,6 +84,49 @@ export function App() {
       setSelected(data.reports[0] ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Request failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function runGitHubScan(customRepo?: string) {
+    const repo = (customRepo ?? githubRepo).trim();
+    if (!repo) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/scan-github", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ repo }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "GitHub scan failed");
+      setSummary(data);
+      setSelected(data.reports[0] ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "GitHub scan failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function runManifestScan() {
+    if (!manifestText.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/scan-manifest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: manifestKind, content: manifestText }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Manifest scan failed");
+      setSummary(data);
+      setSelected(data.reports[0] ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Manifest scan failed");
     } finally {
       setLoading(false);
     }
@@ -111,6 +173,24 @@ export function App() {
     }
   }
 
+  function copySnippet(label: string, text: string) {
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedLabel(label);
+      setTimeout(() => setCopiedLabel(null), 1600);
+    }).catch(() => {});
+  }
+
+  function downloadJsonReport() {
+    if (!summary) return;
+    const blob = new Blob([JSON.stringify(summary, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "slopguard-report.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const blockedCount = summary ? summary.reports.filter((r) => r.blocked).length : 0;
 
   return (
@@ -122,7 +202,9 @@ export function App() {
             <path d="M9 12L11 14L15.5 9.5" stroke="#10B981" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span className="brand-name">SlopGuard</span>
-          <span className="brand-meta">Pre-Install Supply-Chain Gate · {defaultWs}</span>
+          <span className="brand-meta">
+            Pre-Install Supply-Chain Gate · {publicMode ? "Public Live Console" : defaultWs}
+          </span>
         </div>
 
         <nav className="tabs" aria-label="Console Views">
@@ -136,7 +218,7 @@ export function App() {
             className={`tab-btn ${mode === "workspace" ? "active" : ""}`}
             onClick={() => setMode("workspace")}
           >
-            Scan Workspace
+            Scan Repo / Manifest
           </button>
           <button
             className={`tab-btn ${mode === "hooks" ? "active" : ""}`}
@@ -144,6 +226,15 @@ export function App() {
           >
             AST Hook Sandbox
           </button>
+          <a
+            className="tab-btn"
+            href="https://github.com/mradityasonicse/slopguard"
+            target="_blank"
+            rel="noreferrer"
+            style={{ textDecoration: "none" }}
+          >
+            GitHub CLI / MCP ↗
+          </a>
         </nav>
       </header>
 
@@ -215,6 +306,17 @@ export function App() {
               >
                 Clean Python Stack
               </button>
+              <button
+                className="btn-ghost"
+                onClick={() =>
+                  copySnippet(
+                    "cli",
+                    `uvx --from git+https://github.com/mradityasonicse/slopguard.git python -m slopguard verify "${verifyQuery}"`
+                  )
+                }
+              >
+                {copiedLabel === "cli" ? "Copied CLI command ✓" : "Copy CLI command"}
+              </button>
             </div>
           </section>
         )}
@@ -222,31 +324,123 @@ export function App() {
         {mode === "workspace" && (
           <section className="action-panel">
             <div className="panel-header">
-              <h1 className="panel-title">Scan local repository manifests &amp; imports</h1>
-              <span className="panel-sub">
-                Parses requirements.txt, pyproject.toml, uv.lock, package.json, and source ASTs.
-              </span>
+              <h1 className="panel-title">Scan GitHub repository or manifest files</h1>
+              <div className="subtabs">
+                <button
+                  className={`btn-ghost ${repoSubMode === "github" ? "subtab-active" : ""}`}
+                  onClick={() => setRepoSubMode("github")}
+                >
+                  GitHub Repo URL
+                </button>
+                <button
+                  className={`btn-ghost ${repoSubMode === "manifest" ? "subtab-active" : ""}`}
+                  onClick={() => setRepoSubMode("manifest")}
+                >
+                  Paste Manifest
+                </button>
+                {!publicMode && (
+                  <button
+                    className={`btn-ghost ${repoSubMode === "local" ? "subtab-active" : ""}`}
+                    onClick={() => setRepoSubMode("local")}
+                  >
+                    Local Path
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="input-row">
-              <input
-                className="text-input"
-                aria-label="Workspace path"
-                value={wsPath}
-                onChange={(e) => setWsPath(e.target.value)}
-                placeholder="Path to local repository"
-              />
-              <label style={{ display: "flex", alignItems: "center", gap: 6, color: "#94a3b8", fontSize: 13 }}>
-                <input
-                  type="checkbox"
-                  checked={includeAst}
-                  onChange={(e) => setIncludeAst(e.target.checked)}
+
+            {repoSubMode === "github" && (
+              <>
+                <div className="input-row">
+                  <input
+                    className="text-input"
+                    aria-label="GitHub repository URL or slug"
+                    value={githubRepo}
+                    onChange={(e) => setGithubRepo(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && runGitHubScan()}
+                    placeholder="https://github.com/owner/repo or owner/repo"
+                  />
+                  <button className="btn-primary" disabled={loading} onClick={() => runGitHubScan()}>
+                    {loading ? "Scanning Repo..." : "Scan GitHub Repo"}
+                  </button>
+                </div>
+                <div className="presets">
+                  <span className="presets-label">Examples:</span>
+                  <button
+                    className="btn-ghost"
+                    onClick={() => {
+                      const r = "https://github.com/mradityasonicse/slopguard";
+                      setGithubRepo(r);
+                      runGitHubScan(r);
+                    }}
+                  >
+                    mradityasonicse/slopguard
+                  </button>
+                  <button
+                    className="btn-ghost"
+                    onClick={() => {
+                      const r = "encode/httpx";
+                      setGithubRepo(r);
+                      runGitHubScan(r);
+                    }}
+                  >
+                    encode/httpx
+                  </button>
+                </div>
+              </>
+            )}
+
+            {repoSubMode === "manifest" && (
+              <>
+                <div className="input-row" style={{ marginBottom: 10 }}>
+                  <select
+                    className="select-input"
+                    aria-label="Manifest format"
+                    value={manifestKind}
+                    onChange={(e) => setManifestKind(e.target.value)}
+                  >
+                    <option value="auto">Auto-detect</option>
+                    <option value="requirements_txt">requirements.txt</option>
+                    <option value="pyproject_toml">pyproject.toml</option>
+                    <option value="package_json">package.json</option>
+                    <option value="uv_lock">uv.lock</option>
+                  </select>
+                  <button className="btn-primary" disabled={loading} onClick={runManifestScan}>
+                    {loading ? "Scanning..." : "Scan Manifest"}
+                  </button>
+                </div>
+                <textarea
+                  className="code-area"
+                  style={{ minHeight: 140 }}
+                  value={manifestText}
+                  onChange={(e) => setManifestText(e.target.value)}
+                  aria-label="Manifest file contents"
                 />
-                Include AST imports
-              </label>
-              <button className="btn-primary" disabled={loading} onClick={runWorkspaceScan}>
-                {loading ? "Scanning..." : "Scan Workspace"}
-              </button>
-            </div>
+              </>
+            )}
+
+            {repoSubMode === "local" && !publicMode && (
+              <div className="input-row">
+                <input
+                  className="text-input"
+                  aria-label="Workspace path"
+                  value={wsPath}
+                  onChange={(e) => setWsPath(e.target.value)}
+                  placeholder="Path to local repository"
+                />
+                <label style={{ display: "flex", alignItems: "center", gap: 6, color: "#94a3b8", fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={includeAst}
+                    onChange={(e) => setIncludeAst(e.target.checked)}
+                  />
+                  Include AST imports
+                </label>
+                <button className="btn-primary" disabled={loading} onClick={runWorkspaceScan}>
+                  {loading ? "Scanning..." : "Scan Workspace"}
+                </button>
+              </div>
+            )}
           </section>
         )}
 
@@ -344,9 +538,16 @@ export function App() {
               <div className="table-panel">
                 <div className="table-toolbar">
                   <strong>Dependency Verdicts</strong>
-                  <span className="pkg-source">
-                    {summary ? `${summary.target} · fail_on=${summary.fail_on}` : "Run a check above to inspect live registry metadata"}
-                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="pkg-source">
+                      {summary ? `${summary.target} · fail_on=${summary.fail_on}` : "Run a check above to inspect live registry metadata"}
+                    </span>
+                    {summary && (
+                      <button className="btn-ghost" onClick={downloadJsonReport}>
+                        Export JSON
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {!summary || summary.reports.length === 0 ? (

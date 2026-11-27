@@ -11,3 +11,5 @@ web/dist/
 *.sarif
 .cache/
 slopguard_preview*.png
+
+.vercel
