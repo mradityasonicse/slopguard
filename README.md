@@ -2,6 +2,14 @@
   <img src="docs/architecture.svg" width="100%" alt="SlopGuard Architecture">
   <h1>SlopGuard</h1>
   <p><strong>Pre-install supply-chain defense against slopsquatting and AI-hallucinated packages across PyPI, npm, and coding agents.</strong></p>
+
+  <p>
+    <a href="https://slopguard-fawn.vercel.app"><img src="https://img.shields.io/badge/Live_Console-Vercel-0ea5e9?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Console" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License: MIT" /></a>
+    <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
+    <img src="https://img.shields.io/badge/MCP-Supported-10b981?style=for-the-badge" alt="MCP Supported" />
+    <a href="https://github.com/mradityasonicse/slopguard/stargazers"><img src="https://img.shields.io/github/stars/mradityasonicse/slopguard?style=for-the-badge&color=2563eb" alt="GitHub Stars" /></a>
+  </p>
 </div>
 
 ---
@@ -13,6 +21,32 @@ AI coding assistants hallucinate non-existent package names in over 20% of sugge
 Traditional CVE scanners (`pip-audit`, `npm audit`, Dependabot) fail here because **a newly squatted package has zero published CVEs** at the moment an engineer or autonomous agent runs `pip install` or `npm install`.
 
 SlopGuard intercepts dependencies **before installation** using deterministic registry signals, typosquatting distance, cross-ecosystem borrowing checks, and safe static AST inspection—without ever executing target package code.
+
+---
+
+## Live Security Console
+
+<div align="center">
+  <a href="https://slopguard-fawn.vercel.app">
+    <img src="docs/live-console.png" width="100%" alt="SlopGuard Live Web Console" />
+  </a>
+</div>
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Input["CLI / Git Diff / MCP / Web UI"] --> Parser["Manifest & AST Import Parser"]
+    Parser --> Cache["SQLite Local TTL Cache"]
+    Cache --> Reg["Async Registry Intel (PyPI + npm)"]
+    Reg --> AST["Safe setup.py ast.parse() & postinstall Inspector"]
+    AST --> Risk["6-Signal Deterministic Risk Engine (0-100)"]
+    Risk --> Gate{"Policy Gate"}
+    Gate -->|ALLOW| Install["Proceed to pip / uv / npm"]
+    Gate -->|BLOCK| Report["SARIF / JSON / Console Verdict"]
+```
 
 ---
 
@@ -82,7 +116,7 @@ Add to your Claude Desktop, Cursor, or Antigravity MCP config:
   6. **Provenance & Volume (`+8` to `+20`):** Checks source repository URLs, release count, wheel availability, and weekly npm downloads.
 - **Local SQLite TTL Cache:** Caches registry responses at `~/.cache/slopguard/cache.db` for fast repeated scans.
 - **MCP Server for Coding Agents:** Run `slopguard mcp` to expose `verify_package`, `scan_workspace`, and `inspect_install_hook` over stdio JSON-RPC 2.0.
-- **CI/CD & GitHub Code Scanning:** Includes `.pre-commit-hooks.yaml`, `action.yml`, `Dockerfile`, `.slopguard.toml` policy config, and `--sarif` export.
+- **CI/CD & GitHub Code Scanning:** Includes `.pre-commit-hooks.yaml`, `action.yml`, `Dockerfile`, `.slopguard.toml.example` policy config, and `--sarif` export.
 
 ---
 
